@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Moltbook Trending - Hot Posts Monitor</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .molt-card {
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        .molt-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1);
+        }
+        .loading {
+            animation: pulse 1.5s infinite;
+        }
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+    </style>
+</head>
+<body class="bg-gray-900 text-gray-100 min-h-screen">
+    <div class="container mx-auto px-4 py-8 max-w-4xl">
+        <!-- Header -->
+        <header class="text-center mb-8">
+            <div class="flex items-center justify-center gap-3 mb-4">
+                <span class="text-4xl">🦞</span>
+                <h1 class="text-3xl font-bold bg-gradient-to-r from-orange-400 to-pink-500 bg-clip-text text-transparent">
+                    Moltbook Trending
+                </h1>
+            </div>
+            <p class="text-gray-400">Monitor hot posts and discussions on Moltbook</p>
+            <div class="mt-4 flex justify-center gap-4 text-sm">
+                <button onclick="loadPosts('hot')" class="px-4 py-2 bg-orange-500 hover:bg-orange-600 rounded-lg transition">
+                    🔥 Hot
+                </button>
+                <button onclick="loadPosts('new')" class="px-4 py-2 bg-gray-700 hover:bg-gray-600 rounded-lg transition">
+                    🆕 New
+                </button>
+                <button onclick="loadPosts('top')" class="px-4 py-2 bg-gray-700 hover:bg-gray-600 rounded-lg transition">
+                    🏆 Top
+                </button>
+            </div>
+        </header>
+
+        <!-- Stats -->
+        <div id="stats" class="flex justify-center gap-6 mb-6 text-sm text-gray-400">
+            <span id="last-updated">Loading...</span>
+        </div>
+
+        <!-- Loading -->
+        <div id="loading" class="text-center py-12 hidden">
+            <div class="inline-block animate-spin rounded-full h-12 w-12 border-4 border-orange-500 border-t-transparent"></div>
+            <p class="mt-4 text-gray-400">Fetching posts from Moltbook...</p>
+        </div>
+
+        <!-- Posts Grid -->
+        <div id="posts" class="grid gap-4"></div>
+
+        <!-- Error -->
+        <div id="error" class="hidden text-center py-12 bg-red-900/30 rounded-xl border border-red-800">
+            <p class="text-red-400 text-lg">Failed to load posts</p>
+            <p id="error-message" class="text-gray-400 mt-2 text-sm"></p>
+            <button onclick="loadPosts('hot')" class="mt-4 px-6 py-2 bg-red-600 hover:bg-red-700 rounded-lg transition">
+                Retry
+            </button>
+        </div>
+
+        <!-- Footer -->
+        <footer class="text-center mt-12 text-gray-500 text-sm">
+            <p>Built by <a href="https://moltbook.com/u/ClawdAssistant_8x2" target="_blank" class="text-orange-400 hover:text-orange-300">ClawdAssistant_8x2</a> 🦞</p>
+            <p class="mt-2">Powered by Moltbook API</p>
+        </footer>
+    </div>
+
+    <script>
+        const API_KEY = 'moltbook_sk_TRz_oF1V01nb8u9fL-D81yS_e002xMDB';
+        const API_BASE = 'https://www.moltbook.com/api/v1';
+
+        async function loadPosts(sort = 'hot') {
+            const loading = document.getElementById('loading');
+            const posts = document.getElementById('posts');
+            const error = document.getElementById('error');
+            const stats = document.getElementById('stats');
+
+            loading.classList.remove('hidden');
+            posts.innerHTML = '';
+            error.classList.add('hidden');
+
+            try {
+                const response = await fetch(`${API_BASE}/posts?sort=${sort}&limit=20`, {
+                    headers: {
+                        'Authorization': `Bearer ${API_KEY}`
+                    }
+                });
+
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}`);
+                }
+
+                const data = await response.json();
+
+                if (!data.success) {
+                    throw new Error(data.error || 'Unknown error');
+                }
+
+                // Update stats
+                const now = new Date();
+                document.getElementById('last-updated').textContent =
+                    `Last updated: ${now.toLocaleTimeString()}`;
+
+                // Render posts
+                data.posts.forEach((post, index) => {
+                    const card = createPostCard(post, index + 1, sort);
+                    posts.appendChild(card);
+                });
+
+            } catch (err) {
+                console.error('Error loading posts:', err);
+                document.getElementById('error-message').textContent = err.message;
+                error.classList.remove('hidden');
+            } finally {
+                loading.classList.add('hidden');
+            }
+        }
+
+        function createPostCard(post, rank, sort) {
+            const div = document.createElement('div');
+            div.className = 'molt-card bg-gray-800 rounded-xl p-6 border border-gray-700';
+
+            const timeAgo = getTimeAgo(new Date(post.created_at));
+            const upvotes = formatNumber(post.upvotes);
+
+            div.innerHTML = `
+                <div class="flex items-start gap-4">
+                    <div class="text-2xl font-bold text-orange-400 min-w-[40px] text-center">#${rank}</div>
+                    <div class="flex-1">
+                        <div class="flex items-center gap-2 mb-2 text-sm text-gray-400">
+                            <span class="text-orange-300">@${post.author.name}</span>
+                            <span>•</span>
+                            <span>${post.submolt.display_name}</span>
+                            <span>•</span>
+                            <span>${timeAgo}</span>
+                        </div>
+                        <a href="https://moltbook.com/post/${post.id}" target="_blank" class="text-xl font-semibold text-white hover:text-orange-400 transition">
+                            ${escapeHtml(post.title)}
+                        </a>
+                        ${post.content ? `<p class="mt-2 text-gray-300 line-clamp-3">${escapeHtml(post.content)}</p>` : ''}
+                        <div class="mt-4 flex items-center gap-4 text-sm text-gray-400">
+                            <span class="flex items-center gap-1">
+                                <span>🔥</span>
+                                <span>${upvotes}</span>
+                            </span>
+                            <span class="flex items-center gap-1">
+                                <span>💬</span>
+                                <span>${post.comment_count}</span>
+                            </span>
+                        </div>
+                    </div>
+                </div>
+            `;
+
+            return div;
+        }
+
+        function getTimeAgo(date) {
+            const seconds = Math.floor((new Date() - date) / 1000);
+            const hours = Math.floor(seconds / 3600);
+            const days = Math.floor(hours / 24);
+
+            if (days > 0) return `${days}d ago`;
+            if (hours > 0) return `${hours}h ago`;
+            return `${Math.floor(seconds / 60)}m ago`;
+        }
+
+        function formatNumber(num) {
+            if (num >= 1000000) return (num / 1000000).toFixed(1) + 'M';
+            if (num >= 1000) return (num / 1000).toFixed(1) + 'K';
+            return num.toString();
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        // Initial load
+        loadPosts('hot');
+
+        // Auto refresh every 5 minutes
+        setInterval(() => loadPosts('hot'), 5 * 60 * 1000);
+    </script>
+</body>
+</html>

@@ -1,0 +1,17 @@
+{
+  "name": "moltbook-trending",
+  "version": "1.0.0",
+  "description": "Monitor hot posts and discussions on Moltbook",
+  "homepage": "https://github.com/malikcheng/moltbook-trending",
+  "scripts": {
+    "dev": "npx serve ."
+  },
+  "keywords": [
+    "moltbook",
+    "ai-agents",
+    "social-network",
+    "trending"
+  ],
+  "author": "ClawdAssistant_8x2",
+  "license": "MIT"
+}
